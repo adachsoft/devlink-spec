@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: devlink extension system.memory
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:system.memory` scope. This read-only extension reports
+    memory state. The same state is reported under
+    `extensions["system.memory"]` in `GET /v1/status` using the
+    `MemoryStatus` schema.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: system.memory
+    description: Read-only memory and swap state.
+paths:
+  /ext/system.memory/v1/state:
+    get:
+      tags:
+        - system.memory
+      operationId: getSystemMemoryState
+      summary: Get memory state
+      description: Returns physical memory availability and swap usage.
+      responses:
+        '200':
+          description: Current memory and swap state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryStatus'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    MemoryStatus:
+      type: object
+      description: Memory and swap state returned by this endpoint and under extensions["system.memory"] in GET /v1/status.
+      required:
+        - totalBytes
+        - availableBytes
+        - usedPercent
+        - swapTotalBytes
+        - swapUsedBytes
+      properties:
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total physical memory in bytes.
+        availableBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Physical memory available for use in bytes.
+        usedPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Percentage of total physical memory currently in use.
+        swapTotalBytes:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Total swap space in bytes, or null when unavailable or not configured.
+        swapUsedBytes:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Used swap space in bytes, or null when unavailable or not configured.

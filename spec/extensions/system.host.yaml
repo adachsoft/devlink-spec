@@ -1,0 +1,107 @@
+openapi: 3.1.0
+info:
+  title: devlink extension system.host
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:system.host` scope. This read-only extension reports
+    host information. Its status is also reported under
+    `extensions["system.host"]` in `GET /v1/status` and conforms to the
+    `HostStatus` schema.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: system.host
+    description: Read-only host and operating-system information.
+paths:
+  /ext/system.host/v1/info:
+    get:
+      tags:
+        - system.host
+      operationId: getSystemHostInfo
+      summary: Get host information
+      description: Returns the hostname, operating-system and kernel details, boot time, uptime, and agent version.
+      responses:
+        '200':
+          description: Host and agent information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostInfo'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    HostInfo:
+      type: object
+      description: Complete host information returned by this endpoint.
+      allOf:
+        - $ref: '#/components/schemas/HostStatus'
+        - type: object
+          required:
+            - osVersion
+            - kernelVersion
+            - architecture
+            - bootTime
+            - agentVersion
+          properties:
+            osVersion:
+              type: string
+              description: Operating-system version reported by the host.
+            kernelVersion:
+              type: [string, 'null']
+              description: Kernel version, or null when unavailable.
+            architecture:
+              type: string
+              description: Processor architecture reported by the operating system.
+            bootTime:
+              type: string
+              format: date-time
+              description: Time when the host last booted.
+            agentVersion:
+              type: string
+              description: Semantic version of the devlink agent.
+    HostStatus:
+      type: object
+      description: Compact host status contributed under extensions["system.host"] in GET /v1/status.
+      required:
+        - hostname
+        - os
+        - uptimeSeconds
+      properties:
+        hostname:
+          type: string
+          description: Hostname reported by the operating system.
+        os:
+          type: string
+          enum:
+            - linux
+            - windows
+            - macos
+            - android
+            - other
+          description: Operating-system family.
+        uptimeSeconds:
+          type: integer
+          minimum: 0
+          description: Time since the last boot, in seconds.

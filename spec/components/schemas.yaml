@@ -89,7 +89,18 @@ components:
           $ref: '#/components/schemas/Info'
         extensions:
           type: object
-          description: Free-form status sections contributed by enabled extensions; each property key is an extension ID.
+          description: Known extension status sections are typed below; other sections are keyed by extension ID and remain free-form.
+          properties:
+            'system.host':
+              $ref: '../extensions/system.host.yaml#/components/schemas/HostStatus'
+            'system.storage':
+              $ref: '../extensions/system.storage.yaml#/components/schemas/StorageStatus'
+            'system.memory':
+              $ref: '../extensions/system.memory.yaml#/components/schemas/MemoryStatus'
+            'system.cpu':
+              $ref: '../extensions/system.cpu.yaml#/components/schemas/CpuStatus'
+            'container.docker':
+              $ref: '../extensions/container.docker.yaml#/components/schemas/DockerStatus'
           additionalProperties:
             type: object
             description: Free-form state reported by one extension.

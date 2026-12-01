@@ -1,6 +1,6 @@
 # devlink
 
-Devlink is a small agent for a developer's test device. It exposes an HTTP API on the local network so development tools can keep the device debuggable—for example, by keeping wireless ADB enabled, keeping the screen on while charging, or watching Wi-Fi state. The first target is an Android phone, with the agent implemented in Kotlin.
+Devlink is a small agent for developer devices and computers, including test devices, servers, and workstations. It exposes an HTTP API on the local network so development tools can keep devices and computers observable—for example, by keeping wireless ADB enabled, keeping the screen on while charging, or watching system and container state. The `devlink-android` implementation targets Android and is written in Kotlin; `devlink-agent` is written in Go and targets Linux and Windows.
 
 This repository is the API-first specification only; it does not contain the agent implementation. The core API describes capabilities shared by all platforms, while platform-specific behavior belongs in extensions.
 
@@ -18,6 +18,11 @@ This repository is the API-first specification only; it does not contain the age
 - [`network.wifi`](spec/extensions/network.wifi.yaml) — Wi-Fi connection and signal monitoring.
 - [`device.battery`](spec/extensions/device.battery.yaml) — Battery level, charging, and health state.
 - [`display.screenshot`](spec/extensions/display.screenshot.yaml) — Capture the current screen.
+- [`system.host`](spec/extensions/system.host.yaml) — Hostname, operating system, kernel, boot time, and agent version.
+- [`system.storage`](spec/extensions/system.storage.yaml) — Mounted storage volumes and capacity.
+- [`system.memory`](spec/extensions/system.memory.yaml) — Physical memory and swap state.
+- [`system.cpu`](spec/extensions/system.cpu.yaml) — CPU utilization and load averages.
+- [`container.docker`](spec/extensions/container.docker.yaml) — Docker container inventory and health; disabled by default.
 
 ## Linting
 

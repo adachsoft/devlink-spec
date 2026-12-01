@@ -11,4 +11,14 @@ apis:
     root: spec/extensions/device.battery.yaml
   display-screenshot:
     root: spec/extensions/display.screenshot.yaml
+  system-host:
+    root: spec/extensions/system.host.yaml
+  system-storage:
+    root: spec/extensions/system.storage.yaml
+  system-memory:
+    root: spec/extensions/system.memory.yaml
+  system-cpu:
+    root: spec/extensions/system.cpu.yaml
+  container-docker:
+    root: spec/extensions/container.docker.yaml
 extends: [recommended]

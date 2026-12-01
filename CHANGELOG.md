@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Add the `system.host` extension for cross-platform host and agent information.
+- Add the `system.storage` extension for mounted-volume capacity and read-only state.
+- Add the `system.memory` extension for physical memory and swap state.
+- Add the `system.cpu` extension for utilization, logical cores, and load averages.
+- Add the `container.docker` extension for read-only Docker container inventory and status.
+### Changed
+- Type the new extension status sections in the core status schema, register their OpenAPI documents with Redocly, update the platform overview, and document system-extension defaults and Docker's opt-in security policy.
+
 ## [v0.2.0] - 2026-11-25
 ### Added
 - `display.screenshot` extension contract for capturing the current screen.

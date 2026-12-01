@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: devlink extension container.docker
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:container.docker` scope. This read-only extension lists
+    Docker containers and exposes container names and metadata, so it is
+    sensitive and MUST be disabled by default and explicitly enabled. Its
+    summary is reported under `extensions["container.docker"]` in
+    `GET /v1/status` using the `DockerStatus` schema.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: container.docker
+    description: Read-only Docker container inventory and availability.
+paths:
+  /ext/container.docker/v1/containers:
+    get:
+      tags:
+        - container.docker
+      operationId: listDockerContainers
+      summary: List Docker containers
+      description: Returns container identifiers, names, images, lifecycle state, health, restart count, and start time.
+      responses:
+        '200':
+          description: Docker container inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerContainerList'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    DockerContainerList:
+      type: object
+      description: Container inventory returned by this endpoint.
+      required:
+        - containers
+      properties:
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DockerContainer'
+    DockerContainer:
+      type: object
+      description: Metadata for one Docker container.
+      required:
+        - id
+        - name
+        - image
+        - state
+        - health
+        - restartCount
+        - startedAt
+      properties:
+        id:
+          type: string
+          description: Short container identifier.
+        name:
+          type: string
+          description: Container name.
+        image:
+          type: string
+          description: Container image reference.
+        state:
+          type: string
+          enum:
+            - created
+            - running
+            - paused
+            - restarting
+            - exited
+            - dead
+          description: Current Docker lifecycle state.
+        health:
+          type: string
+          enum:
+            - none
+            - starting
+            - healthy
+            - unhealthy
+          description: Current health-check state, or none when no health check is configured.
+        restartCount:
+          type: integer
+          minimum: 0
+          description: Number of times the container has restarted.
+        startedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Time when the container last started, or null when unavailable.
+    DockerStatus:
+      type: object
+      description: Container summary contributed under extensions["container.docker"] in GET /v1/status.
+      required:
+        - available
+        - total
+        - running
+        - unhealthy
+        - restarting
+      properties:
+        available:
+          type: boolean
+          description: Whether the Docker daemon is reachable by the devlink agent.
+        total:
+          type: integer
+          minimum: 0
+          description: Total number of containers reported by Docker.
+        running:
+          type: integer
+          minimum: 0
+          description: Number of containers in the running state.
+        unhealthy:
+          type: integer
+          minimum: 0
+          description: Number of containers with an unhealthy health check.
+        restarting:
+          type: integer
+          minimum: 0
+          description: Number of containers in the restarting state.

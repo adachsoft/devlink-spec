@@ -17,4 +17,8 @@ The agent MUST return `401 Unauthorized` when a token is missing or invalid, and
 
 Sensitive extensions MUST be disabled by default and MUST be explicitly enabled on the device. Default extensions MUST NOT expose endpoints for installing applications or reading user data. The `display.screenshot` extension exposes screen contents and is sensitive; it MUST be disabled by default and explicitly enabled on the device.
 
+The `system.host`, `system.storage`, `system.memory`, and `system.cpu` extensions are read-only and MAY be enabled by default.
+
+The `container.docker` extension exposes container names and metadata and is sensitive; it MUST be disabled by default and explicitly enabled on the device.
+
 The requirement keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT`, and `MAY` are used with the meanings defined by RFC 2119.

@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info:
+  title: devlink extension system.cpu
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:system.cpu` scope. This read-only extension reports CPU
+    state. Its status is also reported under `extensions["system.cpu"]` in
+    `GET /v1/status` using the `CpuStatus` schema.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: system.cpu
+    description: Read-only CPU utilization and load information.
+paths:
+  /ext/system.cpu/v1/state:
+    get:
+      tags:
+        - system.cpu
+      operationId: getSystemCpuState
+      summary: Get CPU state
+      description: Returns logical processor count, average utilization over the preceding five-second measurement window, and load averages when available.
+      responses:
+        '200':
+          description: Current CPU state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CpuStatus'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    CpuStatus:
+      type: object
+      description: CPU state returned by this endpoint and under extensions["system.cpu"] in GET /v1/status.
+      required:
+        - logicalCores
+        - usagePercent
+        - load1
+        - load5
+        - load15
+      properties:
+        logicalCores:
+          type: integer
+          minimum: 1
+          description: Number of logical CPU cores.
+        usagePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Average CPU utilization across the host over the preceding five-second measurement window.
+        load1:
+          type: [number, 'null']
+          minimum: 0
+          description: One-minute load average, or null when unavailable, including on Windows.
+        load5:
+          type: [number, 'null']
+          minimum: 0
+          description: Five-minute load average, or null when unavailable, including on Windows.
+        load15:
+          type: [number, 'null']
+          minimum: 0
+          description: Fifteen-minute load average, or null when unavailable, including on Windows.
