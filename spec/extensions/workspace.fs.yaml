@@ -181,7 +181,7 @@ paths:
         - workspace.fs
       operationId: statWorkspacePath
       summary: Get workspace path metadata
-      description: Returns `type: missing` when the path does not exist in a known workspace.
+      description: "Returns `type: missing` when the path does not exist in a known workspace."
       parameters:
         - name: path
           in: query
