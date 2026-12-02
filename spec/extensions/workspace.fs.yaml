@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: devlink extension workspace.fs
-  version: '0.1.0'
+  version: '0.2.0'
   description: >-
     Requires the `ext:workspace.fs` scope. Its status is reported under
     `extensions["workspace.fs"]` in `GET /v1/status`. Workspace IDs come from
@@ -28,7 +28,7 @@ security:
   - bearerAuth: []
 tags:
   - name: workspace.fs
-    description: Read, write, inspect, list, and search configured workspaces.
+    description: Read, write, create, delete, move, inspect, list, and search configured workspaces.
 paths:
   /ext/workspace.fs/v1/workspaces:
     get:
@@ -165,6 +165,155 @@ paths:
           $ref: '#/components/responses/WorkspaceFileNotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/workspace.fs/v1/workspaces/{ws}/mkdir:
+    parameters:
+      - name: ws
+        in: path
+        required: true
+        description: Workspace ID from agent configuration; not a host path.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+        - workspace.fs
+      operationId: createWorkspaceDirectory
+      summary: Create a workspace directory
+      description: >-
+        Creates the directory and any missing parent directories. The operation
+        is idempotent: an existing directory returns 200. If a file exists at
+        the path, returns a Problem with code `not-a-directory`. A read-only
+        workspace returns a Problem with code `read-only`; authorization
+        failures use the shared 403 response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceMkdirRequest'
+      responses:
+        '200':
+          description: Directory was created or already exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMkdirResult'
+        '400':
+          $ref: '#/components/responses/PathOutsideWorkspace'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownWorkspace'
+        '409':
+          $ref: '#/components/responses/NotADirectory'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/workspace.fs/v1/workspaces/{ws}/dir:
+    parameters:
+      - name: ws
+        in: path
+        required: true
+        description: Workspace ID from agent configuration; not a host path.
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      tags:
+        - workspace.fs
+      operationId: removeWorkspaceDirectory
+      summary: Remove a workspace directory
+      description: >-
+        Removes the directory at `path`. `recursive` defaults to false; a
+        non-empty directory without recursive deletion returns a Problem with
+        code `directory-not-empty`. A file at the path returns 409 with code
+        `not-a-directory`, and a missing directory returns 404 with code
+        `not-found`. Removing the workspace root is rejected with 400 and code
+        `path-outside-workspace` when `path` is empty or `.`. A read-only
+        workspace returns a Problem with code `read-only`; authorization
+        failures use the shared 403 response.
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: >-
+            Workspace-relative directory path. An empty value or `.` denotes
+            the workspace root, which cannot be removed.
+          schema:
+            type: string
+        - name: recursive
+          in: query
+          required: false
+          description: Whether to remove nested entries; defaults to false.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '204':
+          description: Directory was removed.
+        '400':
+          $ref: '#/components/responses/PathOutsideWorkspace'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/WorkspacePathNotFound'
+        '409':
+          $ref: '#/components/responses/DirectoryConflict'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/workspace.fs/v1/workspaces/{ws}/move:
+    parameters:
+      - name: ws
+        in: path
+        required: true
+        description: Workspace ID from agent configuration; not a host path.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+        - workspace.fs
+      operationId: moveWorkspacePath
+      summary: Move a workspace file or directory
+      description: >-
+        Moves a file or directory within one workspace. For a file, a non-null
+        `expected_sha256` must match the source hash; otherwise the operation
+        returns 409 with code `conflict` and the `current_sha256` member. For a
+        directory, `expected_sha256` must be null. An existing destination
+        returns 409 with code `target-exists` unless `overwrite` is true. An
+        existing directory destination cannot be overwritten and also returns
+        `target-exists`. A missing source returns 404 with code `not-found`. A
+        read-only workspace returns a Problem with code `read-only`;
+        authorization failures use the shared 403 response. On the same
+        volume, the operation uses an atomic rename.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceMoveRequest'
+      responses:
+        '200':
+          description: File or directory was moved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMoveResult'
+        '400':
+          $ref: '#/components/responses/PathOutsideWorkspace'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/WorkspacePathNotFound'
+        '409':
+          $ref: '#/components/responses/MoveConflict'
         default:
           $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
   /ext/workspace.fs/v1/workspaces/{ws}/stat:
@@ -343,6 +492,29 @@ components:
                 status: 404
                 code: not-found
                 detail: The requested file does not exist in the workspace.
+    WorkspacePathNotFound:
+      description: The workspace is unknown or the requested path does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            unknownWorkspace:
+              summary: Workspace ID is unknown
+              value:
+                type: about:blank
+                title: Unknown workspace
+                status: 404
+                code: unknown-workspace
+                detail: No configured workspace has this ID.
+            pathNotFound:
+              summary: Requested path does not exist
+              value:
+                type: about:blank
+                title: Path not found
+                status: 404
+                code: not-found
+                detail: The requested path does not exist in the workspace.
     FileTooLarge:
       description: The file exceeds the agent's configured read-size limit.
       content:
@@ -398,6 +570,81 @@ components:
                 code: conflict
                 detail: The file hash does not match expected_sha256.
                 current_sha256: null
+    NotADirectory:
+      description: The requested path exists but is not a directory.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            notADirectory:
+              summary: A file blocks a directory operation
+              value:
+                type: about:blank
+                title: Not a directory
+                status: 409
+                code: not-a-directory
+                detail: The requested path exists but is not a directory.
+    DirectoryConflict:
+      description: A file is not a directory, or a non-empty directory cannot be removed without recursive deletion.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            notADirectory:
+              summary: The requested path is a file
+              value:
+                type: about:blank
+                title: Not a directory
+                status: 409
+                code: not-a-directory
+                detail: The requested path exists but is not a directory.
+            directoryNotEmpty:
+              summary: A non-empty directory was not removed recursively
+              value:
+                type: about:blank
+                title: Directory not empty
+                status: 409
+                code: directory-not-empty
+                detail: The directory contains entries and recursive deletion was not requested.
+    MoveConflict:
+      description: >-
+        A source hash mismatch returns code `conflict` with `current_sha256`. An
+        existing destination that cannot be replaced returns code
+        `target-exists`.
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/ProblemWithCurrentSha256'
+              - $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            hashMismatch:
+              summary: Source file changed before it was moved
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: conflict
+                detail: The file hash does not match expected_sha256.
+                current_sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+            targetExists:
+              summary: Destination already exists
+              value:
+                type: about:blank
+                title: Target exists
+                status: 409
+                code: target-exists
+                detail: The destination already exists and overwrite is false.
+            directoryTarget:
+              summary: An existing directory cannot be overwritten
+              value:
+                type: about:blank
+                title: Target exists
+                status: 409
+                code: target-exists
+                detail: The destination is a directory and cannot be overwritten.
   schemas:
     WorkspaceDescriptor:
       type: object
@@ -502,6 +749,75 @@ components:
           type: string
           format: date-time
           description: File modification time in RFC 3339 format.
+    WorkspaceMkdirRequest:
+      type: object
+      required:
+        - path
+      properties:
+        path:
+          type: string
+          description: Workspace-relative directory path using `/` separators.
+    WorkspaceMkdirResult:
+      type: object
+      required:
+        - path
+        - type
+        - mtime
+      properties:
+        path:
+          type: string
+          description: Workspace-relative directory path using `/` separators.
+        type:
+          type: string
+          enum:
+            - dir
+          description: Always dir for this response.
+        mtime:
+          type: string
+          format: date-time
+          description: Directory modification time in RFC 3339 format.
+    WorkspaceMoveRequest:
+      type: object
+      required:
+        - from
+        - to
+        - expected_sha256
+      properties:
+        from:
+          type: string
+          description: Workspace-relative source path using `/` separators.
+        to:
+          type: string
+          description: Workspace-relative destination path using `/` separators.
+        expected_sha256:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{64}$'
+          description: >-
+            Expected lowercase SHA-256 hash for a file source, or null to skip
+            hash checking. This value must be null for a directory source.
+        overwrite:
+          type: boolean
+          default: false
+          description: Whether an existing file destination may be replaced; directories are never overwritten.
+    WorkspaceMoveResult:
+      type: object
+      required:
+        - path
+        - type
+      properties:
+        path:
+          type: string
+          description: New workspace-relative path using `/` separators.
+        type:
+          type: string
+          enum:
+            - file
+            - dir
+          description: Type of the moved entry.
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Lowercase SHA-256 hash, present only for files.
     WorkspacePathStat:
       type: object
       required:
@@ -730,6 +1046,9 @@ components:
             - read
             - write
             - delete
+            - mkdir
+            - rmdir
+            - move
             - list
             - search
           properties:
@@ -745,6 +1064,18 @@ components:
               type: integer
               minimum: 0
               description: Delete operation counter.
+            mkdir:
+              type: integer
+              minimum: 0
+              description: Make-directory operation counter.
+            rmdir:
+              type: integer
+              minimum: 0
+              description: Remove-directory operation counter.
+            move:
+              type: integer
+              minimum: 0
+              description: Move operation counter.
             list:
               type: integer
               minimum: 0

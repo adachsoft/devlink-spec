@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Add `mkdir`, `rmdir`, and `move` operations to the `workspace.fs` extension, including hash-guarded moves and operation counters.
+### Changed
+- Bump the `workspace.fs` extension version to 0.2.0.
+
 ## [v0.4.0] - 2026-12-02
 ### Added
 - Add the `workspace.fs` extension for reading, writing, deleting, inspecting, listing, and searching files in configured workspaces, with hash-guarded atomic writes that preserve line endings and BOM.
