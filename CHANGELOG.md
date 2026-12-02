@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.0] - 2026-12-02
+### Added
+- Add the `workspace.fs` extension for reading, writing, deleting, inspecting, listing, and searching files in configured workspaces, with hash-guarded atomic writes that preserve line endings and BOM.
+- Add the `workspace.exec` extension for running allowlisted commands in configured workspaces without a shell.
+### Changed
+- Type the new extension status sections in the core status schema, register their OpenAPI documents with Redocly, update the platform overview, and document the workspace extensions' security policy.
+
 ## [v0.3.0] - 2026-12-01
 ### Added
 - Add the `system.host` extension for cross-platform host and agent information.

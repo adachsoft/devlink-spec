@@ -1,6 +1,19 @@
 {
     "versions": [
         {
+            "version": "0.4.0",
+            "date": "2026-12-02",
+            "changes": {
+                "added": [
+                    "Add the `workspace.fs` extension for reading, writing, deleting, inspecting, listing, and searching files in configured workspaces, with hash-guarded atomic writes that preserve line endings and BOM.",
+                    "Add the `workspace.exec` extension for running allowlisted commands in configured workspaces without a shell."
+                ],
+                "changed": [
+                    "Type the new extension status sections in the core status schema, register their OpenAPI documents with Redocly, update the platform overview, and document the workspace extensions' security policy."
+                ]
+            }
+        },
+        {
             "version": "0.3.0",
             "date": "2026-12-01",
             "changes": {
