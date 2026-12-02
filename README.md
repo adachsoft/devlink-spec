@@ -23,6 +23,8 @@ This repository is the API-first specification only; it does not contain the age
 - [`system.memory`](spec/extensions/system.memory.yaml) — Physical memory and swap state.
 - [`system.cpu`](spec/extensions/system.cpu.yaml) — CPU utilization and load averages.
 - [`container.docker`](spec/extensions/container.docker.yaml) — Docker container inventory and health; disabled by default.
+- [`workspace.fs`](spec/extensions/workspace.fs.yaml) — Read, write, inspect, list, and search configured workspaces.
+- [`workspace.exec`](spec/extensions/workspace.exec.yaml) — Run allowlisted commands in configured workspaces.
 
 ## Linting
 

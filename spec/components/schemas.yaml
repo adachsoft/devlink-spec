@@ -101,6 +101,10 @@ components:
               $ref: '../extensions/system.cpu.yaml#/components/schemas/CpuStatus'
             'container.docker':
               $ref: '../extensions/container.docker.yaml#/components/schemas/DockerStatus'
+            'workspace.fs':
+              $ref: '../extensions/workspace.fs.yaml#/components/schemas/WorkspaceFsStatus'
+            'workspace.exec':
+              $ref: '../extensions/workspace.exec.yaml#/components/schemas/WorkspaceExecStatus'
           additionalProperties:
             type: object
             description: Free-form state reported by one extension.

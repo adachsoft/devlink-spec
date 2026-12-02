@@ -21,4 +21,8 @@ apis:
     root: spec/extensions/system.cpu.yaml
   container-docker:
     root: spec/extensions/container.docker.yaml
+  workspace-fs:
+    root: spec/extensions/workspace.fs.yaml
+  workspace-exec:
+    root: spec/extensions/workspace.exec.yaml
 extends: [recommended]

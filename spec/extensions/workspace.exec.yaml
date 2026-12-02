@@ -1,0 +1,240 @@
+openapi: 3.1.0
+info:
+  title: devlink extension workspace.exec
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:workspace.exec` scope. Its status is reported under
+    `extensions["workspace.exec"]` in `GET /v1/status`. Commands are names in
+    the agent's configured allowlist, never executable paths. The agent MUST
+    NOT include `sh`, `bash`, `cmd`, or `powershell` in that allowlist. Commands
+    run without a shell, with each argument passed directly to the process.
+    Working directories are relative to a configured workspace and use `/`
+    separators; host paths MUST NOT be exposed by this API.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: workspace.exec
+    description: Execute configured, allowlisted commands in a workspace.
+paths:
+  /ext/workspace.exec/v1/commands:
+    get:
+      tags:
+        - workspace.exec
+      operationId: listWorkspaceExecCommands
+      summary: List allowed commands
+      description: Returns the command names enabled in the agent's command allowlist, not executable paths.
+      responses:
+        '200':
+          description: Configured allowed commands.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AllowedCommand'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/workspace.exec/v1/workspaces/{ws}/exec:
+    parameters:
+      - name: ws
+        in: path
+        required: true
+        description: Workspace ID from agent configuration; not a host path.
+        schema:
+          type: string
+          minLength: 1
+    post:
+      tags:
+        - workspace.exec
+      operationId: executeWorkspaceCommand
+      summary: Execute an allowed command
+      description: >-
+        Starts the configured command without a shell and passes `args` 1:1 to
+        the process. A command outside the allowlist returns a Problem with code
+        `command-not-allowed`; an environment variable outside the configured
+        allowlist returns code `env-not-allowed`. These errors use the shared
+        403 response. A `cwd` that escapes the workspace returns
+        `path-outside-workspace`. The effective timeout and output limit cannot
+        exceed the agent's configured limits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceExecRequest'
+      responses:
+        '200':
+          description: Process result, including any output truncation or timeout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceExecResult'
+        '400':
+          $ref: '#/components/responses/PathOutsideWorkspace'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownWorkspace'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    PathOutsideWorkspace:
+      description: The working directory is absolute, escapes with `..`, or resolves through a symbolic link outside the workspace.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            traversal:
+              summary: Working directory escapes the workspace
+              value:
+                type: about:blank
+                title: Path outside workspace
+                status: 400
+                code: path-outside-workspace
+                detail: The working directory resolves outside the configured workspace.
+    UnknownWorkspace:
+      description: The workspace ID is not configured or available.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            unknownWorkspace:
+              summary: Workspace ID is unknown
+              value:
+                type: about:blank
+                title: Unknown workspace
+                status: 404
+                code: unknown-workspace
+                detail: No configured workspace has this ID.
+  schemas:
+    AllowedCommand:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Configured command name; this is not an executable path.
+        description:
+          type: string
+          description: Optional human-readable command description.
+    WorkspaceExecRequest:
+      type: object
+      required:
+        - command
+        - args
+      properties:
+        command:
+          type: string
+          minLength: 1
+          description: Command name from the configured allowlist, never a path.
+        args:
+          type: array
+          items:
+            type: string
+          description: Arguments passed 1:1 to the process without shell interpretation.
+        cwd:
+          type: string
+          default: ''
+          description: Workspace-relative working directory using `/` separators; defaults to the workspace root.
+        env:
+          type: object
+          additionalProperties:
+            type: string
+          description: Environment variables; every name must be present in the agent's configured environment allowlist.
+        stdin_base64:
+          type: string
+          contentEncoding: base64
+          description: Optional standard input bytes encoded as base64.
+        timeout_ms:
+          type: integer
+          minimum: 1
+          default: 60000
+          description: Requested process timeout in milliseconds, capped by the agent's configured limit.
+        max_output_bytes:
+          type: integer
+          minimum: 0
+          default: 1048576
+          description: Maximum captured bytes per output stream, capped by the agent's configured limit.
+    WorkspaceExecResult:
+      type: object
+      required:
+        - exit_code
+        - stdout_base64
+        - stderr_base64
+        - stdout_truncated
+        - stderr_truncated
+        - duration_ms
+        - timed_out
+      properties:
+        exit_code:
+          type: [integer, 'null']
+          description: Process exit code; null when terminated by timeout.
+        stdout_base64:
+          type: string
+          contentEncoding: base64
+          description: Captured standard output bytes encoded as base64.
+        stderr_base64:
+          type: string
+          contentEncoding: base64
+          description: Captured standard error bytes encoded as base64.
+        stdout_truncated:
+          type: boolean
+          description: Whether standard output exceeded max_output_bytes and was truncated.
+        stderr_truncated:
+          type: boolean
+          description: Whether standard error exceeded max_output_bytes and was truncated.
+        duration_ms:
+          type: integer
+          minimum: 0
+          description: Process duration in milliseconds.
+        timed_out:
+          type: boolean
+          description: True when the process was terminated because its timeout elapsed; exit_code is then null.
+    WorkspaceExecStatus:
+      type: object
+      description: Workspace execution status contributed under extensions["workspace.exec"] in GET /v1/status.
+      required:
+        - workspaces
+        - commands
+        - running
+      properties:
+        workspaces:
+          type: integer
+          minimum: 0
+          description: Number of configured workspaces.
+        commands:
+          type: integer
+          minimum: 0
+          description: Number of allowed command names.
+        running:
+          type: integer
+          minimum: 0
+          description: Number of commands currently running.
