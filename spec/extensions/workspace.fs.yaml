@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: devlink extension workspace.fs
-  version: '0.2.0'
+  version: '0.2.1'
   description: >-
     Requires the `ext:workspace.fs` scope. Its status is reported under
     `extensions["workspace.fs"]` in `GET /v1/status`. Workspace IDs come from
@@ -384,7 +384,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkspaceListResult'
         '400':
-          $ref: '#/components/responses/PathOutsideWorkspace'
+          $ref: '#/components/responses/InvalidPathOrPattern'
         '401':
           $ref: '../components/responses.yaml#/components/responses/Unauthorized'
         '403':
@@ -424,7 +424,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkspaceSearchResult'
         '400':
-          $ref: '#/components/responses/PathOutsideWorkspace'
+          $ref: '#/components/responses/InvalidPathOrPattern'
         '401':
           $ref: '../components/responses.yaml#/components/responses/Unauthorized'
         '403':
@@ -454,6 +454,29 @@ components:
                 status: 400
                 code: path-outside-workspace
                 detail: The path resolves outside the configured workspace.
+    InvalidPathOrPattern:
+      description: The path escapes the workspace, or the search or glob pattern is invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            traversal:
+              summary: Parent-directory traversal is rejected
+              value:
+                type: about:blank
+                title: Path outside workspace
+                status: 400
+                code: path-outside-workspace
+                detail: The path resolves outside the configured workspace.
+            invalidPattern:
+              summary: The regular expression or glob cannot be parsed
+              value:
+                type: about:blank
+                title: Invalid pattern
+                status: 400
+                code: invalid-pattern
+                detail: The supplied search or glob pattern is invalid.
     UnknownWorkspace:
       description: The workspace ID is not configured or available.
       content:

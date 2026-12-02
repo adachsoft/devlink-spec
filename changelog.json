@@ -1,6 +1,18 @@
 {
     "versions": [
         {
+            "version": "0.5.1",
+            "date": "2026-12-02",
+            "changes": {
+                "fixed": [
+                    "Document the `invalid-pattern` Problem code (400) for `workspace.fs` list and search, and the `too-many-processes` Problem code (429) for `workspace.exec`; both were already returned by devlink-agent v0.2.0."
+                ],
+                "changed": [
+                    "Bump the `workspace.fs` extension version to 0.2.1 and `workspace.exec` to 0.1.1."
+                ]
+            }
+        },
+        {
             "version": "0.5.0",
             "date": "2026-12-02",
             "changes": {

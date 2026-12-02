@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: devlink extension workspace.exec
-  version: '0.1.0'
+  version: '0.1.1'
   description: >-
     Requires the `ext:workspace.exec` scope. Its status is reported under
     `extensions["workspace.exec"]` in `GET /v1/status`. Commands are names in
@@ -94,6 +94,8 @@ paths:
           $ref: '../components/responses.yaml#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/UnknownWorkspace'
+        '429':
+          $ref: '#/components/responses/TooManyProcesses'
         default:
           $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
 components:
@@ -117,6 +119,21 @@ components:
                 status: 400
                 code: path-outside-workspace
                 detail: The working directory resolves outside the configured workspace.
+    TooManyProcesses:
+      description: The agent's concurrent process limit is reached; retry later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            tooManyProcesses:
+              summary: Concurrent process limit reached
+              value:
+                type: about:blank
+                title: Too many processes
+                status: 429
+                code: too-many-processes
+                detail: The configured concurrent process limit has been reached.
     UnknownWorkspace:
       description: The workspace ID is not configured or available.
       content:
