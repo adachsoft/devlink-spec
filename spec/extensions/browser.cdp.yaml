@@ -1,0 +1,495 @@
+openapi: 3.1.0
+info:
+  title: devlink extension browser.cdp
+  version: '0.1.0'
+  description: >-
+    Requires the `ext:browser.cdp` scope. This is a separate, sensitive
+    scope: a token with only a workspace scope does not authorize browser
+    access. This extension MUST be disabled by default. Its status is reported
+    under `extensions["browser.cdp"]` in `GET /v1/status`. Browser definitions
+    exist only in agent configuration as a map from ID to
+    `{executable, user_data_dir, port, args[], label?, product?, headless?}`.
+    The API MUST NOT accept or return host paths. Each instance MUST have its
+    own `user_data_dir`; Chrome 136 and later require a non-default profile
+    when using `--remote-debugging-port`. A browser MUST listen for CDP only
+    on `127.0.0.1`; network access is available only through the agent's
+    Bearer-authenticated proxy. Product name and version are determined from
+    the executable's Windows file-version resource or `--version` on Linux:
+    Brave and Opera identify as Chrome through CDP. A headful browser requires
+    devlink-agent to run in a logged-in user's interactive session (for
+    example, a Task Scheduler task at logon); a Windows service in session 0
+    returns `interactive-session-required`. Headless browsers work in any
+    session.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://{host}:{port}
+    description: Default LAN server.
+    variables:
+      host:
+        default: devlink.local
+        description: Hostname or IP address of the devlink agent.
+      port:
+        default: '8787'
+        description: HTTP port used by the devlink agent.
+security:
+  - bearerAuth: []
+tags:
+  - name: browser.cdp
+    description: Manage configured Chromium browsers and proxy browser-level CDP connections.
+paths:
+  /ext/browser.cdp/v1/browsers:
+    get:
+      tags:
+        - browser.cdp
+      operationId: listCdpBrowsers
+      summary: List configured browsers
+      description: Returns configured browser IDs and runtime metadata without exposing host paths.
+      responses:
+        '200':
+          description: Configured browsers and their current status.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrowserInfo'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/browser.cdp/v1/browsers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/BrowserId'
+    get:
+      tags:
+        - browser.cdp
+      operationId: getCdpBrowser
+      summary: Get browser status
+      responses:
+        '200':
+          description: Browser metadata and current status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserInfo'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownBrowser'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/browser.cdp/v1/browsers/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/BrowserId'
+    post:
+      tags:
+        - browser.cdp
+      operationId: startCdpBrowser
+      summary: Start a configured browser
+      description: >-
+        Starts a detached browser process that survives the request and an
+        agent restart. On Windows the agent uses its own Job Object without
+        `KILL_ON_JOB_CLOSE`; on Linux it uses its own process group. The agent
+        waits for `/json/version` to become ready up to `timeout_ms`, or the
+        configured default when the body or field is omitted. A timeout kills
+        the partially started instance and returns `start-timeout`. If the
+        configured browser is already running, returns 200; a newly started
+        browser returns 201. A missing executable returns
+        `browser-not-installed`; a port occupied by a different browser or
+        process returns `port-conflict`; starting a visible window without an
+        interactive user session returns `interactive-session-required`.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartBrowserRequest'
+      responses:
+        '200':
+          description: The configured browser was already running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserInfo'
+        '201':
+          description: The browser was started and its CDP endpoint is ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserInfo'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownBrowser'
+        '409':
+          $ref: '#/components/responses/BrowserStartConflict'
+        '504':
+          $ref: '#/components/responses/StartTimeout'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/browser.cdp/v1/browsers/{id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/BrowserId'
+    post:
+      tags:
+        - browser.cdp
+      operationId: stopCdpBrowser
+      summary: Stop a devlink-managed browser
+      description: >-
+        Stopping is allowed only for a running instance whose
+        `started_by` is `devlink`; an already stopped browser succeeds
+        idempotently and returns 200, while an external instance returns 409.
+        The agent first sends CDP `Browser.close` and waits up to its configured
+        graceful-stop limit. If necessary it kills only that instance's process
+        tree through its Job Object or process group, never by process name.
+        Ownership evidence is persisted in `state_dir`; after an agent restart,
+        a running instance is classified as `devlink` only when its recorded
+        PID, process start time, and executable all match, protecting against
+        PID reuse. Otherwise it is classified as `external`.
+      responses:
+        '200':
+          description: The browser is stopped; this response is also returned when it was already stopped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserInfo'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownBrowser'
+        '409':
+          $ref: '#/components/responses/NotStartedByDevlink'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/browser.cdp/v1/browsers/{id}/cdp:
+    parameters:
+      - $ref: '#/components/parameters/BrowserId'
+    get:
+      tags:
+        - browser.cdp
+      operationId: proxyCdpBrowser
+      summary: Open a browser-level CDP WebSocket
+      description: >-
+        Upgrades to the browser-level `webSocketDebuggerUrl`; the client MUST
+        send `Authorization: Bearer <token>` in the handshake. Only the
+        browser-level WebSocket is proxied: `/devtools/page/*` endpoints are
+        not exposed. Clients attach to targets with
+        `Target.attachToTarget` and `flatten: true`. The per-browser limit on
+        simultaneous connections is set in agent configuration; exceeding it
+        returns 429 `too-many-connections`. When the browser closes, the proxy
+        closes the WebSocket with code 1001. Failures before upgrade are
+        returned as `application/problem+json`.
+      x-websocket: true
+      responses:
+        '101':
+          description: WebSocket upgrade accepted; browser closure ends the proxy connection with WebSocket close code 1001.
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownBrowser'
+        '409':
+          $ref: '#/components/responses/BrowserNotRunning'
+        '429':
+          $ref: '#/components/responses/TooManyConnections'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+  /ext/browser.cdp/v1/browsers/{id}/version:
+    parameters:
+      - $ref: '#/components/parameters/BrowserId'
+    get:
+      tags:
+        - browser.cdp
+      operationId: getCdpBrowserVersion
+      summary: Get browser CDP version metadata
+      description: >-
+        Returns the running browser's `/json/version` metadata without
+        `webSocketDebuggerUrl`; neither the browser's WebSocket URL nor host
+        paths are returned.
+      responses:
+        '200':
+          description: Browser version metadata without its WebSocket URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserVersion'
+        '401':
+          $ref: '../components/responses.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../components/responses.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/UnknownBrowser'
+        '409':
+          $ref: '#/components/responses/BrowserNotRunning'
+        default:
+          $ref: '../components/responses.yaml#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    BrowserId:
+      name: id
+      in: path
+      required: true
+      description: Configured browser ID; this value is not a host path.
+      schema:
+        type: string
+        minLength: 1
+  responses:
+    UnknownBrowser:
+      description: The browser ID is not present in agent configuration.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            unknownBrowser:
+              summary: Browser ID is unknown
+              value:
+                type: about:blank
+                title: Unknown browser
+                status: 404
+                code: unknown-browser
+                detail: No configured browser has this ID.
+    BrowserStartConflict:
+      description: The browser cannot be started because it is unavailable, the port is occupied, or an interactive session is required.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            browserNotInstalled:
+              summary: Configured browser executable is unavailable
+              value:
+                type: about:blank
+                title: Browser not installed
+                status: 409
+                code: browser-not-installed
+                detail: The configured browser executable is not installed or available.
+            portConflict:
+              summary: Configured port is occupied by another process
+              value:
+                type: about:blank
+                title: Port conflict
+                status: 409
+                code: port-conflict
+                detail: The configured port is used by a different browser or process.
+            interactiveSessionRequired:
+              summary: A visible browser needs an interactive user session
+              value:
+                type: about:blank
+                title: Interactive session required
+                status: 409
+                code: interactive-session-required
+                detail: A headful browser cannot start in the agent's non-interactive session.
+    StartTimeout:
+      description: The browser did not expose a ready CDP version endpoint before the start timeout.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            startTimeout:
+              summary: Browser startup timed out
+              value:
+                type: about:blank
+                title: Browser start timeout
+                status: 504
+                code: start-timeout
+                detail: The browser did not expose /json/version before the configured timeout elapsed.
+    NotStartedByDevlink:
+      description: The running browser is not owned by this devlink agent and cannot be stopped through this endpoint.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            notStartedByDevlink:
+              summary: Browser is externally managed
+              value:
+                type: about:blank
+                title: Not started by devlink
+                status: 409
+                code: not-started-by-devlink
+                detail: The running browser was not started and verified as owned by this devlink agent.
+    BrowserNotRunning:
+      description: The configured browser is not running or its CDP endpoint is not ready.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            browserNotRunning:
+              summary: Browser is not available for CDP
+              value:
+                type: about:blank
+                title: Browser not running
+                status: 409
+                code: browser-not-running
+                detail: The browser is not running or has not exposed its CDP endpoint.
+    TooManyConnections:
+      description: The configured maximum number of simultaneous CDP WebSocket connections for this browser has been reached.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas.yaml#/components/schemas/Problem'
+          examples:
+            tooManyConnections:
+              summary: CDP connection limit reached
+              value:
+                type: about:blank
+                title: Too many connections
+                status: 429
+                code: too-many-connections
+                detail: The configured concurrent CDP connection limit for this browser has been reached.
+  schemas:
+    StartBrowserRequest:
+      type: object
+      properties:
+        timeout_ms:
+          type: integer
+          minimum: 1
+          description: >-
+            Maximum time to wait for `/json/version` readiness in milliseconds.
+            When omitted, the agent's configured default applies.
+    BrowserInfo:
+      type: object
+      required:
+        - id
+        - label
+        - product
+        - product_name
+        - product_version
+        - engine
+        - engine_version
+        - cdp_protocol_version
+        - user_agent
+        - installed
+        - status
+        - started_by
+        - pid
+        - started_at
+        - open_tabs
+        - headless
+      properties:
+        id:
+          type: string
+          description: Configured browser ID; never a host path.
+        label:
+          type: [string, 'null']
+          description: Optional human-readable configured label.
+        product:
+          type: string
+          enum:
+            - chrome
+            - edge
+            - brave
+            - opera
+            - chromium
+            - other
+          description: Configured or detected browser product.
+        product_name:
+          type: string
+          description: Human-readable product name; determined independently of a Chrome-like CDP browser string.
+        product_version:
+          type: [string, 'null']
+          description: >-
+            Product version from the executable's Windows file-version resource
+            or its `--version` output on Linux; null when unavailable.
+        engine:
+          type: string
+          const: chromium
+          description: Browser engine used by this extension.
+        engine_version:
+          type: [string, 'null']
+          description: Chromium engine version reported by CDP, or null when unavailable.
+        cdp_protocol_version:
+          type: [string, 'null']
+          description: CDP `Protocol-Version` from `/json/version`, or null when unavailable.
+        user_agent:
+          type: [string, 'null']
+          description: User-Agent from `/json/version`, or null when CDP is unavailable.
+        installed:
+          type: boolean
+          description: Whether the configured executable is available on the agent.
+        status:
+          type: string
+          enum:
+            - running
+            - stopped
+            - starting
+            - not_installed
+            - port_conflict
+          description: Current configured browser state.
+        started_by:
+          type: [string, 'null']
+          enum:
+            - devlink
+            - external
+            - null
+          description: Process owner when running; null when the browser is not running.
+        pid:
+          type: [integer, 'null']
+          minimum: 1
+          description: Operating-system process ID when running; otherwise null.
+        started_at:
+          type: [string, 'null']
+          format: date-time
+          description: Process start time in RFC 3339 format when running; otherwise null.
+        open_tabs:
+          type: [integer, 'null']
+          minimum: 0
+          description: Number of open browser targets when available; otherwise null.
+        headless:
+          type: boolean
+          description: Whether the configured browser runs without a visible window.
+    BrowserVersion:
+      type: object
+      description: >-
+        Sanitized metadata forwarded from `/json/version`. The
+        `webSocketDebuggerUrl` member is always removed before returning this
+        object.
+      required:
+        - Browser
+        - Protocol-Version
+        - User-Agent
+      properties:
+        Browser:
+          type: string
+          description: Browser identifier and product version reported by CDP.
+        Protocol-Version:
+          type: string
+          description: CDP protocol version reported by the browser.
+        User-Agent:
+          type: string
+          description: Browser User-Agent string reported by CDP.
+        V8-Version:
+          type: string
+          description: V8 engine version when reported by the browser.
+        WebKit-Version:
+          type: string
+          description: WebKit compatibility version when reported by the browser.
+      additionalProperties:
+        type: string
+      not:
+        required:
+          - webSocketDebuggerUrl
+    BrowserCdpStatus:
+      type: object
+      description: >-
+        Agent-specific status reported under `extensions["browser.cdp"]` in
+        `GET /v1/status`.
+      additionalProperties: true

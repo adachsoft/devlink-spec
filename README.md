@@ -25,6 +25,7 @@ This repository is the API-first specification only; it does not contain the age
 - [`container.docker`](spec/extensions/container.docker.yaml) — Docker container inventory and health; disabled by default.
 - [`workspace.fs`](spec/extensions/workspace.fs.yaml) — Read, write, inspect, list, and search configured workspaces.
 - [`workspace.exec`](spec/extensions/workspace.exec.yaml) — Run allowlisted commands in configured workspaces.
+- [`browser.cdp`](spec/extensions/browser.cdp.yaml) — Start and stop configured Chromium browsers and proxy browser-level CDP over authenticated WebSockets; disabled by default.
 
 ## Linting
 

@@ -25,4 +25,8 @@ The `container.docker` extension exposes container names and metadata and is sen
 
 Both `workspace.fs` and `workspace.exec` MUST be disabled by default. Enabling them requires explicit configuration of the workspace directories; `workspace.exec` additionally requires an explicit allowlist of command names. These extensions MUST be exposed only on a private network or through a VPN. The agent SHOULD audit-log every file write, file deletion, and command execution, including the token ID, path or command, and result. File-size, process-time, and process-output limits MUST be configurable. A workspace on a disabled or sleeping machine is not a gateway error; the client recognizes it from the connection error.
 
+## Browser CDP
+
+The sensitive `browser.cdp` extension MUST be disabled by default and requires its own `ext:browser.cdp` scope. A workspace token alone does not grant browser access. The configured browser listens for CDP only on `127.0.0.1`; network clients can reach CDP only through the agent's proxy with Bearer authentication. Browser executables and profile directories are configured on the agent, and the API MUST NOT accept or return host filesystem paths.
+
 The requirement keywords `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT`, and `MAY` are used with the meanings defined by RFC 2119.

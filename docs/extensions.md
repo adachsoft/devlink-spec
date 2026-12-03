@@ -1,6 +1,6 @@
 # Extensions
 
-Extensions add capabilities that are not common to every devlink platform. Use a shared semantic identifier when the capability has the same meaning across platforms (for example, `power.keep-awake`). Use a platform-specific identifier for platform-specific behavior (for example, `android.adb`).
+Extensions add capabilities that are not common to every devlink platform. Use a shared semantic identifier when the capability has the same meaning across platforms (for example, `power.keep-awake`). Use a platform-specific identifier for platform-specific behavior (for example, `android.adb`). Sensitive, host-configured capabilities such as [`browser.cdp`](../spec/extensions/browser.cdp.yaml) use their own extension identifier and scope.
 
 ## Extension contract
 
@@ -19,4 +19,4 @@ Extensions add capabilities that are not common to every devlink platform. Use a
        root: spec/extensions/android.adb.yaml
    ```
 
-Extensions are independently versioned and are advertised by `GET /v1/extensions`. Clients should use only extensions that are advertised and enabled.
+Extensions are independently versioned and are advertised by `GET /v1/extensions`. Clients should use only extensions that are advertised and enabled. The `browser.cdp` extension requires the separate `ext:browser.cdp` scope and reports its status under `extensions["browser.cdp"]` in `GET /v1/status`.

@@ -25,4 +25,6 @@ apis:
     root: spec/extensions/workspace.fs.yaml
   workspace-exec:
     root: spec/extensions/workspace.exec.yaml
+  browser-cdp:
+    root: spec/extensions/browser.cdp.yaml
 extends: [recommended]

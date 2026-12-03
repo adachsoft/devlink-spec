@@ -4,11 +4,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.6.0] - 2026-12-03
+### Added
+- Add the `browser.cdp` 0.1.0 extension for listing configured Chromium browsers, starting and stopping agent-owned instances, and authenticated browser-level CDP WebSocket proxying.
+- Register `browser.cdp` with Redocly and document its separate scope, loopback-only CDP access, and host-path privacy.
+
 ## [v0.5.1] - 2026-12-02
-### Fixed
-- Document the `invalid-pattern` Problem code (400) for `workspace.fs` list and search, and the `too-many-processes` Problem code (429) for `workspace.exec`; both were already returned by devlink-agent v0.2.0.
 ### Changed
 - Bump the `workspace.fs` extension version to 0.2.1 and `workspace.exec` to 0.1.1.
+### Fixed
+- Document the `invalid-pattern` Problem code (400) for `workspace.fs` list and search, and the `too-many-processes` Problem code (429) for `workspace.exec`; both were already returned by devlink-agent v0.2.0.
 
 ## [v0.5.0] - 2026-12-02
 ### Added

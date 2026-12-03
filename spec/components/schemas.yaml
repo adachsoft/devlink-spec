@@ -105,6 +105,8 @@ components:
               $ref: '../extensions/workspace.fs.yaml#/components/schemas/WorkspaceFsStatus'
             'workspace.exec':
               $ref: '../extensions/workspace.exec.yaml#/components/schemas/WorkspaceExecStatus'
+            'browser.cdp':
+              $ref: '../extensions/browser.cdp.yaml#/components/schemas/BrowserCdpStatus'
           additionalProperties:
             type: object
             description: Free-form state reported by one extension.
