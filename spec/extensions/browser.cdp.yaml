@@ -484,9 +484,9 @@ components:
           description: WebKit compatibility version when reported by the browser.
       additionalProperties:
         type: string
-      not:
-        required:
-          - webSocketDebuggerUrl
+      propertyNames:
+        not:
+          const: webSocketDebuggerUrl
     BrowserCdpStatus:
       type: object
       description: >-
